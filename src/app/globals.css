@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+.fundo-gradiente-animado {
+  background: linear-gradient(120deg, #064e3b, #065f46, #0f172a, #14532d);
+  background-size: 300% 300%;
+  animation: mover-gradiente 12s ease infinite;
+}
+@keyframes mover-gradiente {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
