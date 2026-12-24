@@ -1,6 +1,42 @@
-# Martinrs Services
+# MartinRS Services
 
-## Como rodar no teu computador
+Loja generalista para automóveis, telemóveis, sapatilhas e calçado, eletrónica, áudio e vídeo, casa, acessórios e tintas/materiais de construção.
+
+## 1. Requisitos
+
+- Node.js 20 ou superior
+- npm
+- Uma base de dados PostgreSQL na Neon
+- Um projeto Supabase para autenticação de utilizadores e armazenamento das fotografias carregadas pelo painel
+
+## 2. Configurar a Neon (base de dados principal)
+
+1. Cria um projeto na [Neon](https://neon.com/).
+2. Na consola, abre **Connect** e copia a ligação pooled (hostname com `-pooler`).
+3. Cria `.env.local` na raiz, usando `.env.example` como modelo, e coloca a ligação em `DATABASE_URL`.
+4. Abre o SQL Editor da Neon e executa o ficheiro `neon/schema.sql` completo.
+5. A aplicação passa a usar Neon para categorias, produtos, perfis, tentativas de login, cupons, pedidos, itens, favoritos e configurações.
+
+Nunca publiques nem envies a `DATABASE_URL` para o GitHub. O `.gitignore` já ignora `.env.local`.
+
+## 3. Supabase: autenticação e imagens
+
+A Neon é a base de dados principal. O Supabase permanece nesta versão apenas para:
+
+- Supabase Auth: criação de conta, login, sessão e permissões do administrador.
+- Supabase Storage: guardar as fotografias enviadas pelo painel de administração.
+
+No `.env.local`, configura `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`. No Supabase, cria um bucket público chamado `produtos` e configura as permissões de upload para utilizadores autenticados. Em Authentication, configura a confirmação de email de acordo com o fluxo que pretendes. Para testar o cadastro com entrada imediata, desativa a confirmação de email. Cria o utilizador administrador e, no SQL Editor do Supabase, atribui a função de admin (substitui o email):
+
+```sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+where email = 'admin@exemplo.com';
+```
+
+O projeto usa `app_metadata.role = admin` para proteger as rotas e ações administrativas.
+
+## 4. Instalar e executar
 
 ```bash
 npm install
@@ -9,45 +45,29 @@ npm run dev
 
 Abre http://localhost:3000.
 
-## Configurar o Supabase (por ordem)
+## 5. Fotografias do catálogo
 
-1. O ficheiro `.env.local` já tem a URL e a chave pública do teu projeto.
-2. No SQL Editor do Supabase, corre estes três ficheiros pela ordem:
-   1. `supabase/schema.sql`
-   2. `supabase/migracao-contas-pedidos.sql`
-   3. `supabase/migracao-configuracoes.sql`
-   Se o editor mostrar "Backend error", confere no Table Editor se as tabelas apareceram. Se não, corre o ficheiro em blocos mais pequenos.
-3. Em Authentication, cria o teu utilizador admin (marca "Auto Confirm User") e depois corre esta linha, trocando pelo teu email:
-   ```sql
-   update auth.users set raw_app_meta_data = raw_app_meta_data || '{"role":"admin"}'::jsonb
-   where email = 'teu-email@exemplo.com';
-   ```
-4. Em Storage, cria o bucket `produtos` (público) e uma policy de INSERT para `authenticated`. Detalhes em `supabase/README-storage.md`.
-5. Em Authentication, Settings, desativa "Confirm email" para o cadastro de clientes entrar logo.
+Foram integradas **76 fotografias** do arquivo enviado, incluindo as fotografias de automóveis, telemóveis, calçado, eletrónica, acessórios e artigos para casa. Estão em `public/imagens/catalogo` e são apresentadas na galeria da página inicial e nas pesquisas por categoria.
 
-## Publicar o site (Vercel)
+Os ficheiros enviados não fornecem uma tabela fiável de preços para cada artigo. Por isso, as imagens importadas aparecem com **Preço sob consulta**. Não foram inventados preços. Quando os preços reais forem confirmados, os produtos devem ser cadastrados no painel, com a respetiva categoria, preço e fotografia; assim passam a ter ficha de produto e podem ser adicionados ao carrinho.
 
-1. Cria uma conta grátis em vercel.com.
-2. Põe o projeto no GitHub (o `.gitignore` já protege o `.env.local`).
-3. Na Vercel, "Add New Project" e escolhe o repositório.
-4. Antes de publicar, em "Environment Variables", adiciona as duas variáveis do `.env.local`: `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-5. Clica em Deploy. A Vercel já serve tudo em HTTPS.
-6. Depois de publicar, no Supabase, em Authentication, URL Configuration, coloca o endereço do teu site em "Site URL".
-7. Em `next.config.ts` já está o domínio do teu Supabase para as imagens. Se usares outro domínio de imagens, adiciona-o lá.
+A categoria **Tintas e construção** já está criada. O arquivo não contém fotografias identificáveis de latas de tinta, pelo que os produtos dessa categoria devem ser adicionados pelo painel.
 
-## Imagens e apresentação visual\n\nA página inicial inclui uma galeria responsiva com fotografias selecionadas do arquivo de imagens fornecido. As páginas de entrada do cliente e do administrador usam um fundo visual de sapatilha em tons verde-escuro e creme. As imagens da galeria ficam em `public/imagens`. Para associar uma fotografia a um produto específico do catálogo e fazê-la aparecer na respetiva ficha, continua a ser necessário cadastrar/editar esse produto no painel e guardar a imagem no Storage do Supabase.\n\n## O que o site tem
+## 6. Migração de dados existentes
 
-Cliente: catálogo com categorias e subcategorias, página de cada produto, busca com filtros e paginação, favoritos, conta opcional (compra como convidado ou com conta), cupons, histórico de pedidos.
+O esquema da Neon é criado por `neon/schema.sql`. A migração do esquema não copia automaticamente os registos que ainda estejam na base de dados antiga do Supabase. Antes de eliminar ou desativar o projeto antigo, exporta os produtos, categorias, cupons e pedidos e importa-os para as tabelas correspondentes na Neon. Mantém uma cópia de segurança do projeto antigo até confirmar os dados e testar a loja.
 
-Admin: produtos (com busca e paginação), categorias e subcategorias, pedidos com aviso ao cliente por WhatsApp, cupons, estatísticas e configurações (percentagem do sinal e liga/desliga de promoções).
+## 7. Funcionalidades
 
-Páginas legais: política de privacidade e termos de uso, ligadas no rodapé.
+- Catálogo visual com as fotografias importadas e departamentos organizados.
+- Pesquisa com sinónimos comuns: carros/automóveis/viaturas, celulares/telemóveis/iPhone, sapatilhas/ténis, tintas, computadores, colunas, televisores e eletrodomésticos.
+- Login e criação de conta com fotografias de fundo distintas.
+- Painel para produtos, categorias, pedidos, cupons, estatísticas e configurações.
+- Favoritos, carrinho, histórico de pedidos e encaminhamento do pedido para WhatsApp.
 
-## O que ainda falta
+## 8. Antes de publicar
 
-1. Número de WhatsApp real em `src/lib/config.ts`.
-2. Estoque com quantidade numérica.
-3. Vários administradores.
-4. CAPTCHA no login (ver SEGURANCA.md).
-5. Pagamento automático por M-Pesa/e-Mola.
-6. Política de trocas e devoluções (ficou de fora por pedido).
+- Configurar `DATABASE_URL` e as duas variáveis do Supabase no ambiente de produção.
+- Confirmar o número real de WhatsApp em `src/lib/config.ts`.
+- Cadastrar os preços reais e associar as fotografias aos respetivos produtos.
+- Testar criação de conta, login de cliente, login de administrador, favoritos, pedidos e upload de imagens.
