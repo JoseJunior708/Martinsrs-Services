@@ -1,295 +1,163 @@
-// src/lib/dados.ts
-import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { obterSQL } from "@/lib/neon";
 import { Categoria, Produto, FiltrosProduto, Cupom, Pedido, ResultadoPaginado, Configuracoes } from "@/tipos";
 import { PRODUTOS_POR_PAGINA } from "@/lib/config";
+import { exigirAdmin } from "@/lib/admin";
+import {
+  CATEGORIAS_DEMO,
+  PRODUTOS_DEMO,
+  listarDemoPorCategoria,
+  paginarDemo,
+  pesquisarDemo,
+} from "@/lib/catalogo-demo";
 
-type LinhaProduto = {
-  id: string;
-  nome: string;
-  preco: number;
-  categoria_id: string | null;
-  imagem_principal: string | null;
-  imagem_hover: string | null;
-  em_estoque: boolean;
-  descricao: string | null;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const mapearProduto = (r: any): Produto => ({
+  id: String(r.id), nome: r.nome, preco: Number(r.preco), categoriaId: r.categoria_id ?? "",
+  imagemPrincipal: r.imagem_principal ?? "", imagemHover: r.imagem_hover ?? undefined,
+  emEstoque: Boolean(r.em_estoque), descricao: r.descricao ?? undefined,
+});
+const mapearCategoria = (r: any): Categoria => ({ id: r.id, titulo: r.titulo, descricao: r.descricao ?? undefined, categoriaPaiId: r.categoria_pai_id ?? null });
+const paginas = (total: number, pagina: number) => ({ pagina: Math.max(1, pagina), totalPaginas: Math.max(1, Math.ceil(total / PRODUTOS_POR_PAGINA)) });
+const ordemSQL = (ordem?: string) => ordem === "menor-preco" ? "p.preco ASC" : ordem === "maior-preco" ? "p.preco DESC" : "p.criado_em DESC";
+
+const ALIASES: Record<string, string> = {
+  carro: "automoveis", carros: "automoveis", automovel: "automoveis", automoveis: "automoveis", viatura: "automoveis", viaturas: "automoveis", carrinha: "automoveis", carrinhas: "automoveis",
+  celular: "telemoveis", celulares: "telemoveis", telefone: "telemoveis", telefones: "telemoveis", telemovel: "telemoveis", telemoveis: "telemoveis", smartphone: "telemoveis", smartphones: "telemoveis", iphone: "telemoveis", samsung: "telemoveis",
+  sapatilha: "calcado", sapatilhas: "calcado", tenis: "calcado", sapato: "calcado", sapatos: "calcado", calcado: "calcado",
+  tinta: "construcao", tintas: "construcao", construcao: "construcao", ferramentas: "construcao", cimento: "construcao",
+  computador: "eletronica", computadores: "eletronica", portatil: "eletronica", portateis: "eletronica", eletronica: "eletronica",
+  coluna: "audio-video", colunas: "audio-video", televisao: "audio-video", tv: "audio-video", consola: "audio-video", consolas: "audio-video", som: "audio-video",
+  frigorifico: "casa", geleira: "casa", eletrodomestico: "casa", eletrodomesticos: "casa",
 };
+function normalizar(texto: string) { return texto.toLocaleLowerCase("pt-MZ").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }
 
-function mapearProduto(linha: LinhaProduto): Produto {
-  return {
-    id: linha.id,
-    nome: linha.nome,
-    preco: Number(linha.preco),
-    categoriaId: linha.categoria_id ?? "",
-    imagemPrincipal: linha.imagem_principal ?? "",
-    imagemHover: linha.imagem_hover ?? undefined,
-    emEstoque: linha.em_estoque,
-    descricao: linha.descricao ?? undefined,
-  };
+async function categoriasDoBanco(): Promise<Categoria[]> {
+  const sql = obterSQL();
+  const rows = await sql`select id,titulo,descricao,categoria_pai_id from categorias order by titulo`;
+  return rows.map(mapearCategoria);
 }
 
-const COLUNAS_PRODUTO =
-  "id, nome, preco, categoria_id, imagem_principal, imagem_hover, em_estoque, descricao";
-
-function aplicarFiltros(query: any, filtros?: FiltrosProduto) {
-  if (filtros?.precoMin !== undefined) query = query.gte("preco", filtros.precoMin);
-  if (filtros?.precoMax !== undefined) query = query.lte("preco", filtros.precoMax);
-
-  switch (filtros?.ordenar) {
-    case "menor-preco":
-      query = query.order("preco", { ascending: true });
-      break;
-    case "maior-preco":
-      query = query.order("preco", { ascending: false });
-      break;
-    default:
-      query = query.order("criado_em", { ascending: false });
-  }
-  return query;
-}
-
-function montarResultadoPaginado(total: number, pagina: number): { de: number; ate: number; totalPaginas: number } {
-  const paginaValida = Math.max(1, pagina);
-  const de = (paginaValida - 1) * PRODUTOS_POR_PAGINA;
-  const ate = de + PRODUTOS_POR_PAGINA - 1;
-  const totalPaginas = Math.max(1, Math.ceil(total / PRODUTOS_POR_PAGINA));
-  return { de, ate, totalPaginas };
-}
-
-// ---------- Categorias (com subcategoria) ----------
 export async function buscarCategorias(): Promise<Categoria[]> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .from("categorias")
-    .select("id, titulo, descricao, categoria_pai_id")
-    .order("titulo");
-
-  if (error) {
-    console.error("Erro ao buscar categorias:", error.message);
-    return [];
+  try {
+    const rows = await categoriasDoBanco();
+    return rows.length ? rows : CATEGORIAS_DEMO;
+  } catch {
+    return CATEGORIAS_DEMO;
   }
-  return (data ?? []).map((c: any) => ({
-    id: c.id,
-    titulo: c.titulo,
-    descricao: c.descricao,
-    categoriaPaiId: c.categoria_pai_id,
-  }));
+}
+export async function buscarCategoriasDoBanco(): Promise<Categoria[]> {
+  try { return await categoriasDoBanco(); } catch { return []; }
+}
+export async function buscarCategoriasPrincipais() { return (await buscarCategorias()).filter((c) => !c.categoriaPaiId); }
+export async function buscarSubcategorias(id: string) { return (await buscarCategorias()).filter((c) => c.categoriaPaiId === id); }
+
+async function listarProdutos(where: string, params: any[], filtros?: FiltrosProduto): Promise<ResultadoPaginado<Produto>> {
+  const sql = obterSQL();
+  const pagina = Math.max(1, filtros?.pagina ?? 1);
+  const condicoes = [where];
+  const valores = [...params];
+  if (filtros?.precoMin !== undefined) { valores.push(filtros.precoMin); condicoes.push(`p.preco >= $${valores.length}`); }
+  if (filtros?.precoMax !== undefined) { valores.push(filtros.precoMax); condicoes.push(`p.preco <= $${valores.length}`); }
+  const filtro = condicoes.filter(Boolean).join(" AND ");
+  const countRows = await sql.query(`select count(*)::int as total from produtos p left join categorias c on c.id=p.categoria_id where ${filtro}`, valores);
+  const total = Number(countRows[0]?.total ?? 0);
+  const limite = PRODUTOS_POR_PAGINA; const offset = (pagina - 1) * limite;
+  const rows = await sql.query(`select p.id,p.nome,p.preco,p.categoria_id,p.imagem_principal,p.imagem_hover,p.em_estoque,p.descricao from produtos p left join categorias c on c.id=p.categoria_id where ${filtro} order by ${ordemSQL(filtros?.ordenar)} limit ${limite} offset ${offset}`, valores);
+  return { itens: rows.map(mapearProduto), total, ...paginas(total, pagina) };
 }
 
-export async function buscarCategoriasPrincipais(): Promise<Categoria[]> {
-  const todas = await buscarCategorias();
-  return todas.filter((c) => !c.categoriaPaiId);
+export async function buscarProdutosParaSugestoes(): Promise<Produto[]> {
+  try {
+    const sql = obterSQL();
+    const rows = await sql`select id,nome,preco,categoria_id,imagem_principal,imagem_hover,em_estoque,descricao from produtos order by criado_em desc limit 60`;
+    if (rows.length) return rows.map(mapearProduto);
+  } catch {
+    // cai no catálogo de demonstração
+  }
+  return PRODUTOS_DEMO;
 }
 
-export async function buscarSubcategorias(categoriaPaiId: string): Promise<Categoria[]> {
-  const todas = await buscarCategorias();
-  return todas.filter((c) => c.categoriaPaiId === categoriaPaiId);
-}
-
-// ids da própria categoria + subcategorias dela (pra incluir produtos das filhas
-// quando alguém navega numa categoria-mãe, tipo "Moda")
-async function idsComSubcategorias(categoriaId: string): Promise<string[]> {
-  const subcategorias = await buscarSubcategorias(categoriaId);
-  return [categoriaId, ...subcategorias.map((s) => s.id)];
-}
-
-// ---------- Produtos ----------
 export async function buscarProdutos(filtros?: FiltrosProduto): Promise<ResultadoPaginado<Produto>> {
-  const supabase = await criarClienteServidor();
-  const pagina = filtros?.pagina ?? 1;
-  const { de, ate, totalPaginas } = montarResultadoPaginado(0, pagina);
-
-  let query = supabase.from("produtos").select(COLUNAS_PRODUTO, { count: "exact" });
-  query = aplicarFiltros(query, filtros);
-  const { data, error, count } = await query.range(de, ate);
-
-  if (error) {
-    console.error("Erro ao buscar produtos:", error.message);
-    return { itens: [], total: 0, pagina, totalPaginas: 1 };
+  try {
+    const resultado = await listarProdutos("true", [], filtros);
+    if (resultado.total > 0) return resultado;
+  } catch {
+    // cai no catálogo de demonstração
   }
-  const total = count ?? 0;
-  return {
-    itens: (data ?? []).map(mapearProduto),
-    total,
-    pagina,
-    totalPaginas: Math.max(1, Math.ceil(total / PRODUTOS_POR_PAGINA)),
-  };
+  return paginarDemo(PRODUTOS_DEMO, filtros);
 }
 
-export async function buscarProdutosPorCategoria(
-  categoriaId: string,
-  filtros?: FiltrosProduto
-): Promise<ResultadoPaginado<Produto>> {
-  const supabase = await criarClienteServidor();
-  const pagina = filtros?.pagina ?? 1;
-  const { de, ate } = montarResultadoPaginado(0, pagina);
-  const ids = await idsComSubcategorias(categoriaId);
-
-  let query = supabase.from("produtos").select(COLUNAS_PRODUTO, { count: "exact" }).in("categoria_id", ids);
-  query = aplicarFiltros(query, filtros);
-  const { data, error, count } = await query.range(de, ate);
-
-  if (error) {
-    console.error("Erro ao buscar produtos da categoria:", error.message);
-    return { itens: [], total: 0, pagina, totalPaginas: 1 };
+export async function buscarProdutosPorCategoria(categoriaId: string, filtros?: FiltrosProduto): Promise<ResultadoPaginado<Produto>> {
+  try {
+    const resultado = await listarProdutos("p.categoria_id in (with recursive arvore as (select id from categorias where id=$1 union all select c.id from categorias c join arvore a on c.categoria_pai_id=a.id) select id from arvore)", [categoriaId], filtros);
+    if (resultado.total > 0) return resultado;
+  } catch {
+    // cai no catálogo de demonstração
   }
-  const total = count ?? 0;
-  return {
-    itens: (data ?? []).map(mapearProduto),
-    total,
-    pagina,
-    totalPaginas: Math.max(1, Math.ceil(total / PRODUTOS_POR_PAGINA)),
-  };
+  return listarDemoPorCategoria(categoriaId, filtros);
 }
 
 export async function buscarProdutoPorId(id: string): Promise<Produto | null> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase.from("produtos").select(COLUNAS_PRODUTO).eq("id", id).single();
-  if (error || !data) return null;
-  return mapearProduto(data);
-}
-
-export async function buscarProdutosPorNome(
-  termo: string,
-  filtros?: FiltrosProduto
-): Promise<ResultadoPaginado<Produto>> {
-  const supabase = await criarClienteServidor();
-  const pagina = filtros?.pagina ?? 1;
-  const { de, ate } = montarResultadoPaginado(0, pagina);
-
-  let query = supabase.from("produtos").select(COLUNAS_PRODUTO, { count: "exact" }).ilike("nome", `%${termo}%`);
-  query = aplicarFiltros(query, filtros);
-  const { data, error, count } = await query.range(de, ate);
-
-  if (error) {
-    console.error("Erro ao buscar produtos por nome:", error.message);
-    return { itens: [], total: 0, pagina, totalPaginas: 1 };
+  if (!UUID_RE.test(id)) return PRODUTOS_DEMO.find((p) => p.id === id) ?? null;
+  try {
+    const sql = obterSQL(); const rows = await sql`select id,nome,preco,categoria_id,imagem_principal,imagem_hover,em_estoque,descricao from produtos where id=${id} limit 1`;
+    return rows[0] ? mapearProduto(rows[0]) : null;
+  } catch {
+    return null;
   }
-  const total = count ?? 0;
-  return {
-    itens: (data ?? []).map(mapearProduto),
-    total,
-    pagina,
-    totalPaginas: Math.max(1, Math.ceil(total / PRODUTOS_POR_PAGINA)),
-  };
 }
 
-// Pra listagem do admin: busca por nome (opcional) + paginação, sem RLS pública
-export async function buscarProdutosAdmin(termo: string | undefined, pagina: number): Promise<ResultadoPaginado<Produto>> {
-  const supabase = await criarClienteServidor();
-  const { de, ate } = montarResultadoPaginado(0, pagina);
-
-  let query = supabase.from("produtos").select(COLUNAS_PRODUTO, { count: "exact" }).order("criado_em", { ascending: false });
-  if (termo) query = query.ilike("nome", `%${termo}%`);
-  const { data, error, count } = await query.range(de, ate);
-
-  if (error) return { itens: [], total: 0, pagina, totalPaginas: 1 };
-  const total = count ?? 0;
-  return {
-    itens: (data ?? []).map(mapearProduto),
-    total,
-    pagina,
-    totalPaginas: Math.max(1, Math.ceil(total / PRODUTOS_POR_PAGINA)),
-  };
+export async function buscarProdutosPorNome(termo: string, filtros?: FiltrosProduto): Promise<ResultadoPaginado<Produto>> {
+  try {
+    const limpo = normalizar(termo); const categoria = ALIASES[limpo] ?? "";
+    const resultado = await listarProdutos("(p.nome ilike $1 or coalesce(p.descricao,'') ilike $1 or c.titulo ilike $1 or p.categoria_id=$2)", [`%${termo}%`, categoria], filtros);
+    if (resultado.total > 0) return resultado;
+  } catch {
+    // cai na pesquisa de demonstração
+  }
+  return pesquisarDemo(termo, filtros);
 }
 
-// ---------- Cupons ----------
+export async function buscarProdutosAdmin(termo: string | undefined, pagina: number) {
+  await exigirAdmin();
+  const sql = obterSQL(); const p = Math.max(1, pagina); const limite = PRODUTOS_POR_PAGINA; const offset = (p - 1) * limite;
+  const q = (termo ?? "").trim();
+  const countRows = q ? await sql`select count(*)::int as total from produtos where nome ilike ${`%${q}%`}` : await sql`select count(*)::int as total from produtos`;
+  const total = Number(countRows[0]?.total ?? 0);
+  const rows = q ? await sql`select id,nome,preco,categoria_id,imagem_principal,imagem_hover,em_estoque,descricao from produtos where nome ilike ${`%${q}%`} order by criado_em desc limit ${limite} offset ${offset}` : await sql`select id,nome,preco,categoria_id,imagem_principal,imagem_hover,em_estoque,descricao from produtos order by criado_em desc limit ${limite} offset ${offset}`;
+  return { itens: rows.map(mapearProduto), total, ...paginas(total, p) };
+}
+
+function mapearCupom(r: any): Cupom { return { codigo: r.codigo, tipo: r.tipo, valor: Number(r.valor), ativo: r.ativo, validade: r.validade, usosMaximos: r.usos_maximos, usosAtuais: r.usos_atuais }; }
 export async function buscarCupomPorCodigo(codigo: string): Promise<Cupom | null> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .from("cupons")
-    .select("*")
-    .eq("codigo", codigo.trim().toUpperCase())
-    .eq("ativo", true)
-    .single();
-
-  if (error || !data) return null;
-  return {
-    codigo: data.codigo,
-    tipo: data.tipo,
-    valor: Number(data.valor),
-    ativo: data.ativo,
-    validade: data.validade,
-    usosMaximos: data.usos_maximos,
-    usosAtuais: data.usos_atuais,
-  };
+  const sql = obterSQL(); const rows = await sql`select * from cupons where codigo=${codigo.trim().toUpperCase()} and ativo=true limit 1`;
+  return rows[0] ? mapearCupom(rows[0]) : null;
 }
+export async function buscarTodosCupons(): Promise<Cupom[]> { await exigirAdmin(); const sql = obterSQL(); return (await sql`select * from cupons order by criado_em desc`).map(mapearCupom); }
 
-export async function buscarTodosCupons(): Promise<Cupom[]> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase.from("cupons").select("*").order("criado_em", { ascending: false });
-  if (error) return [];
-  return (data ?? []).map((c: any) => ({
-    codigo: c.codigo,
-    tipo: c.tipo,
-    valor: Number(c.valor),
-    ativo: c.ativo,
-    validade: c.validade,
-    usosMaximos: c.usos_maximos,
-    usosAtuais: c.usos_atuais,
-  }));
-}
-
-// ---------- Favoritos ----------
 export async function buscarFavoritosDoCliente(clienteId: string): Promise<Produto[]> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .from("favoritos")
-    .select(`produtos (${COLUNAS_PRODUTO})`)
-    .eq("cliente_id", clienteId);
-
-  if (error || !data) return [];
-  return data.map((linha: any) => linha.produtos).filter(Boolean).map(mapearProduto);
+  const sql = obterSQL(); const rows = await sql`select p.id,p.nome,p.preco,p.categoria_id,p.imagem_principal,p.imagem_hover,p.em_estoque,p.descricao from favoritos f join produtos p on p.id=f.produto_id where f.cliente_id=${clienteId} order by f.criado_em desc`;
+  return rows.map(mapearProduto);
 }
-
-// ---------- Pedidos ----------
-function mapearPedido(linha: any): Pedido {
-  return {
-    id: linha.id,
-    clienteId: linha.cliente_id,
-    nomeContato: linha.nome_contato,
-    telefoneContato: linha.telefone_contato,
-    subtotal: Number(linha.subtotal),
-    desconto: Number(linha.desconto),
-    valorSinal: Number(linha.valor_sinal),
-    cupomCodigo: linha.cupom_codigo,
-    status: linha.status,
-    criadoEm: linha.criado_em,
-    itens: (linha.itens_pedido ?? []).map((i: any) => ({
-      id: i.produto_id ?? String(i.id),
-      nome: i.nome,
-      preco: Number(i.preco),
-      quantidade: i.quantidade,
-    })),
-  };
+function mapearPedido(r: any, itens: any[]): Pedido {
+  return { id: r.id, clienteId: r.cliente_id, nomeContato: r.nome_contato, telefoneContato: r.telefone_contato, subtotal: Number(r.subtotal), desconto: Number(r.desconto), valorSinal: Number(r.valor_sinal), cupomCodigo: r.cupom_codigo, status: r.status, criadoEm: r.criado_em, itens: itens.map((i) => ({ id: i.produto_id ?? String(i.id), nome: i.nome, preco: Number(i.preco), quantidade: i.quantidade })) };
 }
-
-export async function buscarPedidosDoCliente(clienteId: string): Promise<Pedido[]> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .from("pedidos")
-    .select("*, itens_pedido(*)")
-    .eq("cliente_id", clienteId)
-    .order("criado_em", { ascending: false });
-  if (error || !data) return [];
-  return data.map(mapearPedido);
+async function carregarPedidos(where: "all" | "cliente", clienteId?: string): Promise<Pedido[]> {
+  const sql = obterSQL();
+  const rows = where === "cliente" ? await sql`select * from pedidos where cliente_id=${clienteId!} order by criado_em desc` : await sql`select * from pedidos order by criado_em desc`;
+  if (!rows.length) return [];
+  const ids = rows.map((r: any) => r.id);
+  const itens = await sql.query("select * from itens_pedido where pedido_id = any($1::uuid[]) order by id", [ids]);
+  return rows.map((r: any) => mapearPedido(r, itens.filter((i: any) => i.pedido_id === r.id)));
 }
-
-export async function buscarTodosPedidos(): Promise<Pedido[]> {
-  const supabase = await criarClienteServidor();
-  const { data, error } = await supabase
-    .from("pedidos")
-    .select("*, itens_pedido(*)")
-    .order("criado_em", { ascending: false });
-  if (error || !data) return [];
-  return data.map(mapearPedido);
-}
-
-// ---------- Configurações (sinal e promoções, editáveis pelo admin) ----------
+export async function buscarPedidosDoCliente(id: string) { return carregarPedidos("cliente", id); }
+export async function buscarTodosPedidos() { await exigirAdmin(); return carregarPedidos("all"); }
 export async function buscarConfiguracoes(): Promise<Configuracoes> {
-  const supabase = await criarClienteServidor();
-  const { data } = await supabase.from("configuracoes").select("*").eq("id", 1).maybeSingle();
-  return {
-    percentualSinal: data ? Number(data.percentual_sinal) : 0.5,
-    promocoesAtivas: data ? data.promocoes_ativas : true,
-  };
+  try {
+    const sql = obterSQL(); const rows = await sql`select percentual_sinal,promocoes_ativas from configuracoes where id=1 limit 1`;
+    return { percentualSinal: rows[0] ? Number(rows[0].percentual_sinal) : 0.5, promocoesAtivas: rows[0]?.promocoes_ativas ?? true };
+  } catch {
+    return { percentualSinal: 0.5, promocoesAtivas: true };
+  }
 }

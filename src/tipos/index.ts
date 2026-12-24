@@ -4,6 +4,7 @@ export type Categoria = {
   titulo: string;
   descricao?: string;
   categoriaPaiId?: string | null;
+  imagem?: string;
 };
 
 export type Produto = {
@@ -16,6 +17,9 @@ export type Produto = {
   videoUrl?: string;
   emEstoque: boolean;
   descricao?: string;
+  detalhes?: string[];
+  selo?: string;
+  destaque?: boolean;
 };
 
 export type ItemCarrinho = {
@@ -23,6 +27,7 @@ export type ItemCarrinho = {
   nome: string;
   preco: number;
   quantidade: number;
+  imagem?: string;
 };
 
 export type Cupom = {
