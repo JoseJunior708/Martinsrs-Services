@@ -1,12 +1,88 @@
 @import "tailwindcss";
 
-.fundo-gradiente-animado {
-  background: linear-gradient(120deg, #064e3b, #065f46, #0f172a, #14532d);
-  background-size: 300% 300%;
-  animation: mover-gradiente 12s ease infinite;
+:root {
+  --marca: #07140e;
+  --marca-clara: #0d2a1e;
+  --acento: #fbbf24;
+  --creme: #f6f5f1;
 }
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--creme);
+}
+
+::selection {
+  background: #fcd34d;
+  color: #07140e;
+}
+
+.fundo-gradiente-animado {
+  background: linear-gradient(120deg, #04110b, #0b2f22, #07140e, #143f2c, #1c3a1a, #04110b);
+  background-size: 300% 300%;
+  animation: mover-gradiente 14s ease infinite;
+}
+
 @keyframes mover-gradiente {
   0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
   100% { background-position: 0% 50%; }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee 36s linear infinite;
+}
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.brilho {
+  position: relative;
+  overflow: hidden;
+}
+.brilho::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+  animation: brilho 1.6s infinite;
+}
+@keyframes brilho {
+  100% { transform: translateX(100%); }
+}
+
+@keyframes flutuar-lento {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.flutuar-lento {
+  animation: flutuar-lento 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .marquee-track,
+  .brilho::after,
+  .fundo-gradiente-animado,
+  .flutuar-lento {
+    animation: none;
+  }
 }

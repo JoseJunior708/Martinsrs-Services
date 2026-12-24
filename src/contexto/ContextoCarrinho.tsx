@@ -47,7 +47,7 @@ export function ProvedorCarrinho({ children }: { children: ReactNode }) {
           item.id === produto.id ? { ...item, quantidade: item.quantidade + 1 } : item
         );
       }
-      return [...itensAnteriores, { id: produto.id, nome: produto.nome, preco: produto.preco, quantidade: 1 }];
+      return [...itensAnteriores, { id: produto.id, nome: produto.nome, preco: produto.preco, quantidade: 1, imagem: produto.imagemPrincipal }];
     });
   };
 
