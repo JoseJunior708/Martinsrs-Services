@@ -1,50 +1,66 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { Heart } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { criarClienteNavegador } from "@/lib/supabase/client";
+import { consultarFavorito, alternarFavorito as alternarNoServidor } from "@/app/loja/acoes";
+import { usarFavoritos } from "@/contexto/ContextoFavoritos";
+import CoracaoLiquido from "./CoracaoLiquido";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function BotaoFavoritar({ produtoId }: { produtoId: string }) {
-  const [favoritado, setFavoritado] = useState(false);
-  const [logado, setLogado] = useState<boolean | null>(null);
-  const [, iniciarTransicao] = useTransition();
+  const contexto = usarFavoritos();
   const router = useRouter();
-  const supabase = criarClienteNavegador();
+  const ehDemo = !UUID_RE.test(produtoId);
+  const [favoritoServidor, setFavoritoServidor] = useState(false);
+  const [precisaEntrar, setPrecisaEntrar] = useState(false);
+  const [aProcessar, setAProcessar] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setLogado(!!user);
-      if (!user) return;
-      const { data } = await supabase.from("favoritos").select("produto_id").eq("cliente_id", user.id).eq("produto_id", produtoId).maybeSingle();
-      setFavoritado(!!data);
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [produtoId]);
+    if (ehDemo) return;
+    consultarFavorito(produtoId)
+      .then((resultado) => {
+        setPrecisaEntrar(!resultado.logado);
+        setFavoritoServidor(resultado.favoritado);
+      })
+      .catch(() => setPrecisaEntrar(true));
+  }, [ehDemo, produtoId]);
+
+  const favorito = ehDemo ? contexto.estaFavorito(produtoId) : favoritoServidor;
 
   const aoClicar = async () => {
-    if (!logado) {
+    if (ehDemo) {
+      contexto.alternarFavorito(produtoId);
+      return;
+    }
+    if (aProcessar) return;
+    if (precisaEntrar) {
       router.push("/conta/entrar");
       return;
     }
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-
-    iniciarTransicao(async () => {
-      if (favoritado) {
-        await supabase.from("favoritos").delete().eq("cliente_id", user.id).eq("produto_id", produtoId);
-        setFavoritado(false);
-      } else {
-        await supabase.from("favoritos").insert({ cliente_id: user.id, produto_id: produtoId });
-        setFavoritado(true);
-      }
-    });
+    setAProcessar(true);
+    try {
+      const resultado = await alternarNoServidor(produtoId);
+      if (resultado.ok) setFavoritoServidor(!!resultado.favoritado);
+      else if (resultado.precisaEntrar) router.push("/conta/entrar");
+    } catch {
+      // mantém o estado atual
+    } finally {
+      setAProcessar(false);
+    }
   };
 
   return (
-    <button onClick={aoClicar} className="p-3 rounded-full border border-gray-200 hover:bg-gray-50 transition-colors" aria-label="Favoritar">
-      <Heart size={20} className={favoritado ? "fill-red-500 text-red-500" : "text-gray-400"} />
-    </button>
+    <div className="flex flex-col items-center gap-1.5">
+      <CoracaoLiquido
+        ativo={favorito}
+        aoClicar={aoClicar}
+        tamanho={22}
+        className="h-14 w-14 border border-black/5 bg-white text-[#0b1f17]/55 shadow-sm transition hover:border-rose-200 hover:text-rose-500"
+      />
+      <span className="text-[10px] font-bold uppercase tracking-widest text-[#0b1f17]/45">
+        {favorito ? "Guardado" : "Guardar"}
+      </span>
+    </div>
   );
 }

@@ -4,10 +4,13 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ShoppingBag } from "lucide-react";
 import { usarCarrinho } from "@/contexto/ContextoCarrinho";
+import { usarFavoritos } from "@/contexto/ContextoFavoritos";
 import { formatarMoeda } from "@/lib/config";
+import { nomeParaCategoria } from "@/lib/visual";
 import { Produto } from "@/tipos";
+import BotaoProgresso from "./BotaoProgresso";
+import CoracaoLiquido from "./CoracaoLiquido";
 
 export default function CartaoProduto({
   produto,
@@ -16,57 +19,81 @@ export default function CartaoProduto({
   produto: Produto;
   percentualSinal?: number;
 }) {
-  const [estaComMouse, setEstaComMouse] = useState(false);
+  const [comMouse, setComMouse] = useState(false);
   const { adicionarAoCarrinho } = usarCarrinho();
+  const { estaFavorito, alternarFavorito } = usarFavoritos();
+  const favorito = estaFavorito(produto.id);
   const valorSinal = produto.preco * percentualSinal;
+  const imagem = comMouse && produto.imagemHover ? produto.imagemHover : produto.imagemPrincipal;
 
   return (
-    <motion.div
-      className="group flex flex-col bg-white rounded-2xl shadow-sm hover:shadow-xl transition-shadow duration-300 overflow-hidden border border-gray-100"
-      onMouseEnter={() => setEstaComMouse(true)}
-      onMouseLeave={() => setEstaComMouse(false)}
-      whileHover={{ y: -5 }}
+    <motion.article
+      whileHover={{ y: -6 }}
+      transition={{ type: "spring", stiffness: 320, damping: 26 }}
+      onMouseEnter={() => setComMouse(true)}
+      onMouseLeave={() => setComMouse(false)}
+      className="group relative flex flex-col overflow-hidden rounded-[1.75rem] border border-black/5 bg-white shadow-sm transition-shadow duration-300 hover:shadow-2xl hover:shadow-emerald-950/10"
     >
-      <Link href={`/produto/${produto.id}`} className="relative w-full h-64 bg-gray-100 overflow-hidden block">
-        {estaComMouse && produto.videoUrl ? (
-          <video src={produto.videoUrl} autoPlay muted loop playsInline className="object-cover w-full h-full transition-opacity duration-500" />
+      <Link href={`/produto/${produto.id}`} className="relative block aspect-[4/5] w-full overflow-hidden bg-[#efede6]" aria-label={produto.nome}>
+        {comMouse && produto.videoUrl ? (
+          <video src={produto.videoUrl} autoPlay muted loop playsInline className="h-full w-full object-cover" />
         ) : (
           <Image
-            src={estaComMouse && produto.imagemHover ? produto.imagemHover : produto.imagemPrincipal}
+            src={imagem}
             alt={produto.nome}
             fill
-            sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-105"
+            sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, (max-width: 1280px) 30vw, 23vw"
+            className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.07]"
           />
         )}
-        {!produto.emEstoque && (
-          <div className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-md">Esgotado</div>
-        )}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/25 to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+
+        <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
+          {!produto.emEstoque ? (
+            <span className="rounded-full bg-rose-500 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white shadow-sm">Esgotado</span>
+          ) : produto.selo ? (
+            <span className="rounded-full bg-amber-300 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-[#07140e] shadow-sm">{produto.selo}</span>
+          ) : null}
+        </div>
       </Link>
 
-      <div className="p-4 flex flex-col flex-grow">
-        <span className="text-xs text-gray-500 uppercase font-semibold mb-1">{produto.categoriaId || "Geral"}</span>
-        <Link href={`/produto/${produto.id}`}>
-          <h3 className="text-lg font-bold text-gray-800 mb-2 leading-tight hover:text-blue-600 transition-colors">{produto.nome}</h3>
+      <div className="absolute right-3 top-3 z-10">
+        <CoracaoLiquido
+          ativo={favorito}
+          aoClicar={() => alternarFavorito(produto.id)}
+          tamanho={18}
+          className="h-10 w-10 border border-black/5 bg-white/90 text-[#0b1f17]/55 shadow-md backdrop-blur transition hover:border-rose-200 hover:text-rose-500"
+        />
+      </div>
+
+      <div className="flex flex-grow flex-col p-4 pt-3.5">
+        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-700">
+          {nomeParaCategoria(produto.categoriaId)}
+        </span>
+        <Link href={`/produto/${produto.id}`} className="mt-1">
+          <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#0b1f17] transition-colors group-hover:text-emerald-800">
+            {produto.nome}
+          </h3>
         </Link>
 
-        <div className="mt-auto">
-          <p className="text-xl font-extrabold text-blue-600">{formatarMoeda(produto.preco)}</p>
-          <p className="text-xs text-gray-500 mb-4">Sinal necessário: {formatarMoeda(valorSinal)}</p>
+        <div className="mt-auto pt-3">
+          <div className="flex items-end justify-between gap-2">
+            <p className="text-xl font-black tracking-tight text-[#0b1f17]">{formatarMoeda(produto.preco)}</p>
+            <p className="pb-0.5 text-right text-[10px] font-semibold leading-tight text-[#0b1f17]/45">
+              Sinal {formatarMoeda(valorSinal)}
+            </p>
+          </div>
 
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            disabled={!produto.emEstoque}
-            onClick={() => adicionarAoCarrinho(produto)}
-            className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm transition-colors ${
-              produto.emEstoque ? "bg-gray-900 text-white hover:bg-black" : "bg-gray-300 text-gray-500 cursor-not-allowed"
-            }`}
-          >
-            <ShoppingBag size={18} />
-            {produto.emEstoque ? "Adicionar ao Pedido" : "Indisponível"}
-          </motion.button>
+          <div className="mt-3">
+            <BotaoProgresso
+              aoConcluir={() => adicionarAoCarrinho(produto)}
+              disabled={!produto.emEstoque}
+              texto="Adicionar ao pedido"
+              textoConcluido="Adicionado!"
+            />
+          </div>
         </div>
       </div>
-    </motion.div>
+    </motion.article>
   );
 }
