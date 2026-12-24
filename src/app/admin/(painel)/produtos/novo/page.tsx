@@ -1,4 +1,4 @@
-import { buscarCategorias } from "@/lib/dados";
+import { buscarCategoriasDoBanco as buscarCategorias } from "@/lib/dados";
 import FormularioProduto from "../FormularioProduto";
 import { criarProduto } from "../acoes";
 

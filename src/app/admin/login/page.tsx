@@ -1,33 +1,48 @@
 "use client";
+
 import { useActionState } from "react";
 import Link from "next/link";
+import { Loader2, ShieldCheck } from "lucide-react";
+import MolduraAuth from "@/componentes/MolduraAuth";
 import { entrar } from "../acoes-auth";
+
+const campo =
+  "w-full rounded-xl border border-white/10 bg-white/[0.07] px-4 py-2.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-emerald-400/60 focus:bg-white/10 focus:ring-2 focus:ring-emerald-400/20";
 
 export default function PaginaLoginAdmin() {
   const [erro, aoEnviar, estaEnviando] = useActionState(entrar, null);
   return (
-    <main className="relative flex min-h-screen items-center justify-start overflow-hidden bg-[#06130d] px-4 py-10 sm:px-8 lg:px-16"
-      style={{ backgroundImage: "linear-gradient(90deg, rgba(3,12,8,.94) 0%, rgba(3,12,8,.78) 46%, rgba(3,12,8,.12) 100%), url('/imagens/fundo-login-sapatilha.png')", backgroundSize: "cover", backgroundPosition: "center" }}>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-white/5" />
-      <div className="relative z-10 w-full max-w-md">
-        <Link href="/" className="mb-8 inline-flex text-sm font-semibold tracking-wide text-white/75 transition hover:text-white">← Voltar ao website</Link>
-        <form action={aoEnviar} className="rounded-[2rem] border border-white/15 bg-[#07140e]/85 p-7 text-white shadow-2xl shadow-black/40 backdrop-blur-xl sm:p-9">
-          <div className="mb-7">
-            <p className="text-xs font-bold uppercase tracking-[.28em] text-emerald-300">Área reservada</p>
-            <h1 className="mt-3 text-3xl font-black tracking-tight">MARTINRS<span className="text-amber-300">.</span></h1>
-            <p className="mt-2 text-sm text-white/60">Gestão da plataforma e dos produtos.</p>
-          </div>
-          <label className="mb-2 block text-sm font-semibold text-white/85">Email</label>
-          <input name="email" type="email" required autoComplete="username" placeholder="teu@email.com" className="mb-5 w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-white outline-none transition placeholder:text-white/35 focus:border-emerald-300 focus:ring-2 focus:ring-emerald-300/20" />
-          <label className="mb-2 block text-sm font-semibold text-white/85">Senha</label>
-          <input name="senha" type="password" required autoComplete="current-password" placeholder="A tua senha" className="mb-5 w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-white outline-none transition placeholder:text-white/35 focus:border-emerald-300 focus:ring-2 focus:ring-emerald-300/20" />
-          {erro && <p className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{erro}</p>}
-          <button type="submit" disabled={estaEnviando} className="w-full rounded-xl bg-emerald-500 px-4 py-3.5 font-extrabold text-[#06130d] shadow-lg shadow-emerald-950/30 transition hover:-translate-y-0.5 hover:bg-emerald-400 disabled:opacity-50">
-            {estaEnviando ? "A entrar..." : "Entrar no painel"}
-          </button>
-          <p className="mt-6 text-center text-xs text-white/40">Acesso exclusivo à equipa autorizada.</p>
-        </form>
-      </div>
-    </main>
+    <MolduraAuth
+      etiqueta="Área reservada"
+      titulo={
+        <>
+          Painel <span className="text-amber-300">Admin.</span>
+        </>
+      }
+      descricao="Gestão da plataforma, dos produtos e dos pedidos."
+    >
+      <form action={aoEnviar}>
+        <label htmlFor="email" className="mb-1.5 block text-xs font-bold text-white/80">Email</label>
+        <input id="email" name="email" type="email" required autoComplete="username" placeholder="teu@email.com" className={`${campo} mb-3.5`} />
+
+        <label htmlFor="senha" className="mb-1.5 block text-xs font-bold text-white/80">Senha</label>
+        <input id="senha" name="senha" type="password" required autoComplete="current-password" placeholder="A tua senha" className={`${campo} mb-4`} />
+
+        {erro && (
+          <p className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{erro}</p>
+        )}
+
+        <button
+          type="submit"
+          disabled={estaEnviando}
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 font-extrabold text-[#04110b] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {estaEnviando ? <Loader2 size={17} className="animate-spin" /> : <ShieldCheck size={17} />}
+          {estaEnviando ? "A entrar..." : "Entrar no painel"}
+        </button>
+
+        <p className="mt-6 text-center text-xs text-white/40">Acesso exclusivo à equipa autorizada.</p>
+      </form>
+    </MolduraAuth>
   );
 }

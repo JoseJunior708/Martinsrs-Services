@@ -1,4 +1,4 @@
-import { buscarCategorias } from "@/lib/dados";
+import { buscarCategoriasDoBanco as buscarCategorias } from "@/lib/dados";
 import { criarCategoria } from "./acoes";
 import BotaoApagarCategoria from "./BotaoApagarCategoria";
 

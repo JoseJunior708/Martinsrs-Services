@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { buscarCategorias, buscarProdutoPorId } from "@/lib/dados";
+import { buscarCategoriasDoBanco as buscarCategorias, buscarProdutoPorId } from "@/lib/dados";
 import FormularioProduto from "../../FormularioProduto";
 import { atualizarProduto } from "../../acoes";
 
