@@ -1,5 +1,5 @@
 // src/lib/supabase/servidor.ts
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
 export async function criarClienteServidor() {
@@ -13,9 +13,9 @@ export async function criarClienteServidor() {
         getAll() {
           return cookieStore.getAll();
         },
-        setAll(cookiesParaDefinir) {
+        setAll(cookiesParaDefinir: { name: string; value: string; options: CookieOptions }[]) {
           try {
-            cookiesParaDefinir.forEach(({ name, value, options }) => {
+            cookiesParaDefinir.forEach(({ name, value, options }: { name: string; value: string; options: CookieOptions }) => {
               cookieStore.set(name, value, options);
             });
           } catch {

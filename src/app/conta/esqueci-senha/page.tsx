@@ -2,69 +2,64 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { CheckCircle2, Loader2, Mail } from "lucide-react";
+import MolduraAuth from "@/componentes/MolduraAuth";
 import { solicitarRedefinicaoSenha } from "../acoes";
+
+const campo =
+  "w-full rounded-xl border border-white/10 bg-white/[0.07] px-4 py-2.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-emerald-400/60 focus:bg-white/10 focus:ring-2 focus:ring-emerald-400/20";
 
 export default function PaginaEsqueciSenha() {
   const [estado, aoEnviar, estaEnviando] = useActionState(solicitarRedefinicaoSenha, null);
   const sucesso = estado === "success";
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 w-full max-w-sm">
-        <h1 className="text-xl font-black text-gray-900 mb-1">Esqueci a senha</h1>
-        <p className="text-sm text-gray-500 mb-6">
-          Informe seu email para receber instruções de redefinição.
-        </p>
+    <MolduraAuth
+      etiqueta="Recuperar acesso"
+      titulo={
+        <>
+          Esqueceste-te da <span className="text-amber-300">senha?</span>
+        </>
+      }
+      descricao="Indica o teu email e enviamos-te um link para criares uma nova senha."
+    >
+      {!sucesso && (
+        <form action={aoEnviar}>
+          <label htmlFor="email" className="mb-1.5 block text-xs font-bold text-white/80">Email</label>
+          <input id="email" name="email" type="email" required autoComplete="email" placeholder="teu@email.com" className={`${campo} mb-4`} />
 
-        {!sucesso && (
-          <form action={aoEnviar} className="space-y-4">
-            <label className="block text-sm font-medium text-gray-700">Email</label>
-            <input
-              name="email"
-              type="email"
-              required
-              className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+          {estado && !sucesso && (
+            <p className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{estado}</p>
+          )}
 
-            {estado && !sucesso && (
-              <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-                {estado}
-              </p>
-            )}
+          <button
+            type="submit"
+            disabled={estaEnviando}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 font-extrabold text-[#04110b] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {estaEnviando ? <Loader2 size={17} className="animate-spin" /> : <Mail size={17} />}
+            {estaEnviando ? "A enviar..." : "Enviar link de redefinição"}
+          </button>
+        </form>
+      )}
 
-            <button
-              type="submit"
-              disabled={estaEnviando}
-              className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 rounded-lg transition-colors disabled:opacity-50"
-            >
-              {estaEnviando ? "Enviando..." : "Enviar link de redefinição"}
-            </button>
-          </form>
-        )}
+      {sucesso && (
+        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-5 py-8 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-400/20 text-emerald-300">
+            <CheckCircle2 size={26} />
+          </span>
+          <h2 className="mt-4 text-lg font-black">Email enviado!</h2>
+          <p className="mx-auto mt-1.5 max-w-xs text-sm leading-6 text-white/60">
+            Verifica a tua caixa de entrada (e o spam) para o link de redefinição de senha.
+          </p>
+        </div>
+      )}
 
-        {sucesso && (
-          <div className="text-center py-8">
-            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-            </div>
-            <h2 className="text-lg font-bold text-gray-900 mb-2">Email enviado!</h2>
-            <p className="text-gray-500 mb-6">
-              Verifique sua caixa de entrada (e spam) para o link de redefinição de senha.
-            </p>
-            <Link href="/conta/entrar" className="text-blue-600 font-semibold hover:underline">
-              Voltar para o login
-            </Link>
-          </div>
-        )}
-
-        <p className="mt-6 text-center text-sm text-gray-500">
-          <Link href="/conta/entrar" className="text-blue-600 font-semibold hover:underline">
-            Voltar para o login
-          </Link>
-        </p>
-      </div>
-    </main>
+      <p className="mt-4 text-center text-sm text-white/65">
+        <Link href="/conta/entrar" className="font-bold text-emerald-300 underline-offset-4 hover:underline">
+          Voltar ao login
+        </Link>
+      </p>
+    </MolduraAuth>
   );
 }

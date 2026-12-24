@@ -1,9 +1,12 @@
 import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { obterSQL } from "@/lib/neon";
 
 export default async function PaginaConta() {
   const supabase = await criarClienteServidor();
   const { data: { user } } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("perfis").select("nome, telefone").eq("id", user?.id).maybeSingle();
+  const sql = obterSQL();
+  const linhas = user ? await sql`select nome,telefone from perfis where id=${user.id} limit 1` : [];
+  const perfil = linhas[0];
 
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-6">

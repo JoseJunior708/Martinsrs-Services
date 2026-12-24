@@ -1,4 +1,4 @@
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function proxy(request: NextRequest) {
@@ -10,10 +10,10 @@ export async function proxy(request: NextRequest) {
     {
       cookies: {
         getAll() { return request.cookies.getAll(); },
-        setAll(cookiesParaDefinir) {
-          cookiesParaDefinir.forEach(({ name, value }) => request.cookies.set(name, value));
+        setAll(cookiesParaDefinir: { name: string; value: string; options: CookieOptions }[]) {
+          cookiesParaDefinir.forEach(({ name, value }: { name: string; value: string }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
-          cookiesParaDefinir.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          cookiesParaDefinir.forEach(({ name, value, options }: { name: string; value: string; options: CookieOptions }) => response.cookies.set(name, value, options));
         },
       },
     }
@@ -24,13 +24,14 @@ export async function proxy(request: NextRequest) {
 
   const ehRotaAdmin = caminho.startsWith("/admin");
   const ehLoginAdmin = caminho === "/admin/login";
+  const ehAdmin = user?.app_metadata?.role === "admin";
   const ehRotaConta = caminho.startsWith("/conta");
   const ehAuthConta = caminho === "/conta/entrar" || caminho === "/conta/criar";
 
-  if (ehRotaAdmin && !ehLoginAdmin && !user) {
+  if (ehRotaAdmin && !ehLoginAdmin && !ehAdmin) {
     const url = request.nextUrl.clone(); url.pathname = "/admin/login"; return NextResponse.redirect(url);
   }
-  if (ehLoginAdmin && user) {
+  if (ehLoginAdmin && ehAdmin) {
     const url = request.nextUrl.clone(); url.pathname = "/admin"; return NextResponse.redirect(url);
   }
   if (ehRotaConta && !ehAuthConta && !user) {

@@ -1,8 +1,14 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
+import MolduraAuth from "@/componentes/MolduraAuth";
 import { redefinirSenha } from "../acoes";
 import { criarClienteNavegador } from "@/lib/supabase/client";
+
+const campo =
+  "w-full rounded-xl border border-white/10 bg-white/[0.07] px-4 py-2.5 text-sm text-white outline-none transition placeholder:text-white/35 focus:border-emerald-400/60 focus:bg-white/10 focus:ring-2 focus:ring-emerald-400/20";
 
 export default function PaginaRedefinirSenha() {
   const [erro, aoEnviar, estaEnviando] = useActionState(redefinirSenha, null);
@@ -11,104 +17,126 @@ export default function PaginaRedefinirSenha() {
 
   useEffect(() => {
     async function verificarSessaoDeRecuperacao() {
-      const supabase = criarClienteNavegador();
-      const { data } = await supabase.auth.getSession();
-      setTokensValidos(data.session?.user !== undefined);
-      setVerificando(false);
+      try {
+        const supabase = criarClienteNavegador();
+        const { data } = await supabase.auth.getSession();
+        setTokensValidos(Boolean(data.session?.user));
+      } catch {
+        setTokensValidos(false);
+      } finally {
+        setVerificando(false);
+      }
     }
     void verificarSessaoDeRecuperacao();
   }, []);
 
   if (erro === "success") {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 w-full max-w-sm text-center">
-          <h1 className="text-xl font-black text-gray-900 mb-2">Senha atualizada</h1>
-          <p className="text-gray-500 mb-6">Já podes entrar na tua conta com a nova senha.</p>
-          <a href="/conta/entrar" className="inline-flex rounded-lg bg-gray-900 px-5 py-3 font-bold text-white hover:bg-black">Voltar ao login</a>
+      <MolduraAuth
+        etiqueta="Tudo pronto"
+        titulo={
+          <>
+            Senha <span className="text-emerald-300">atualizada</span>
+          </>
+        }
+        descricao="Já podes entrar na tua conta com a nova senha."
+      >
+        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-400/10 px-5 py-8 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-400/20 text-emerald-300">
+            <CheckCircle2 size={26} />
+          </span>
+          <Link
+            href="/conta/entrar"
+            className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-emerald-500 px-4 py-3 font-extrabold text-[#04110b] transition hover:bg-emerald-400"
+          >
+            Entrar na minha conta
+          </Link>
         </div>
-      </main>
+      </MolduraAuth>
     );
   }
 
   if (verificando) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 w-full max-w-sm text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-500">Verificando link...</p>
+      <MolduraAuth
+        etiqueta="Recuperar acesso"
+        titulo={
+          <>
+            A verificar o <span className="text-amber-300">link</span>
+          </>
+        }
+        descricao="Só um momento enquanto confirmamos o teu pedido de redefinição."
+      >
+        <div className="flex items-center justify-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-10 text-white/70">
+          <Loader2 size={20} className="animate-spin text-emerald-300" />
+          <span className="text-sm font-semibold">A verificar link...</span>
         </div>
-      </main>
+      </MolduraAuth>
     );
   }
 
   if (!tokensValidos) {
     return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-        <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 w-full max-w-sm text-center">
-          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </div>
-          <h2 className="text-lg font-bold text-gray-900 mb-2">Link inválido ou expirado</h2>
-          <p className="text-gray-500 mb-6">
-            Este link de redefinição não é mais válido. Solicite um novo.
-          </p>
-          <a href="/conta/esqueci-senha" className="text-blue-600 font-semibold hover:underline">
-            Solicitar novo link
-          </a>
+      <MolduraAuth
+        etiqueta="Recuperar acesso"
+        titulo={
+          <>
+            Link inválido ou <span className="text-amber-300">expirado</span>
+          </>
+        }
+        descricao="Este link de redefinição já não é válido. Pede um novo."
+      >
+        <div className="rounded-2xl border border-red-400/20 bg-red-500/10 px-5 py-8 text-center">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-red-500/15 text-red-200">
+            <ShieldAlert size={26} />
+          </span>
+          <Link
+            href="/conta/esqueci-senha"
+            className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-emerald-500 px-4 py-3 font-extrabold text-[#04110b] transition hover:bg-emerald-400"
+          >
+            Pedir novo link
+          </Link>
         </div>
-      </main>
+      </MolduraAuth>
     );
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
-      <div className="bg-white p-8 rounded-2xl shadow-sm border border-gray-100 w-full max-w-sm">
-        <h1 className="text-xl font-black text-gray-900 mb-1">Nova senha</h1>
-        <p className="text-sm text-gray-500 mb-6">Digite sua nova senha abaixo.</p>
+    <MolduraAuth
+      etiqueta="Recuperar acesso"
+      titulo={
+        <>
+          Define a tua <span className="text-amber-300">nova senha</span>
+        </>
+      }
+      descricao="Escolhe uma senha com pelo menos 6 caracteres."
+    >
+      <form action={aoEnviar}>
+        <label htmlFor="senha" className="mb-1.5 block text-xs font-bold text-white/80">Nova senha</label>
+        <input id="senha" name="senha" type="password" required minLength={6} autoComplete="new-password" placeholder="Pelo menos 6 caracteres" className={`${campo} mb-3`} />
 
-        <form action={aoEnviar} className="space-y-4">
-          <label className="block text-sm font-medium text-gray-700">Nova senha</label>
-          <input
-            name="senha"
-            type="password"
-            required
-            minLength={6}
-            className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        <label htmlFor="confirmarSenha" className="mb-1.5 block text-xs font-bold text-white/80">Confirmar nova senha</label>
+        <input id="confirmarSenha" name="confirmarSenha" type="password" required minLength={6} autoComplete="new-password" placeholder="Repete a nova senha" className={`${campo} mb-4`} />
 
-          <label className="block text-sm font-medium text-gray-700">Confirmar nova senha</label>
-          <input
-            name="confirmarSenha"
-            type="password"
-            required
-            minLength={6}
-            className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+        {erro && (
+          <p className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{erro}</p>
+        )}
 
-          {erro && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
-              {erro}
-            </p>
-          )}
+        <button
+          type="submit"
+          disabled={estaEnviando}
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 font-extrabold text-[#04110b] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {estaEnviando && <Loader2 size={17} className="animate-spin" />}
+          {estaEnviando ? "A redefinir..." : "Redefinir senha"}
+        </button>
+      </form>
 
-          <button
-            type="submit"
-            disabled={estaEnviando}
-            className="w-full bg-gray-900 hover:bg-black text-white font-bold py-3 rounded-lg transition-colors disabled:opacity-50"
-          >
-            {estaEnviando ? "Redefinindo..." : "Redefinir senha"}
-          </button>
-        </form>
-
-        <p className="mt-6 text-center text-sm text-gray-500">
-          <a href="/conta/entrar" className="text-blue-600 font-semibold hover:underline">
-            Voltar para o login
-          </a>
-        </p>
-      </div>
-    </main>
+      <p className="mt-4 text-center text-sm text-white/65">
+        <Link href="/conta/entrar" className="font-bold text-emerald-300 underline-offset-4 hover:underline">
+          Voltar ao login
+        </Link>
+      </p>
+    </MolduraAuth>
   );
 }
