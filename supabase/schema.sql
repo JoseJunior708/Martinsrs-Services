@@ -1,3 +1,6 @@
+-- LEGADO: este SQL pertence à versão anterior que guardava dados no Supabase.
+-- A base de dados principal atual é Neon; usa neon/schema.sql na nova instalação.
+
 -- supabase/schema.sql
 -- Roda isto primeiro, inteiro, no SQL Editor do Supabase.
 
